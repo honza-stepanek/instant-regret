@@ -18,6 +18,8 @@
     const controlHint = document.getElementById('control-hint');
 
     const btnPlay = document.getElementById('btn-play');
+    const btnPlayLabel = document.getElementById('btn-play-label');
+    const btnEnd = document.getElementById('btn-end');
     const btnPalette = document.getElementById('btn-palette');
     const btnSound = document.getElementById('btn-sound');
     const btnHelp = document.getElementById('btn-help');
@@ -27,6 +29,17 @@
     const palettePopover = document.getElementById('palette-popover');
     const helpPopover = document.getElementById('help-popover');
     const swatchButtons = Array.from(document.querySelectorAll('.swatch-btn[data-palette]'));
+
+    const sessionSummary = document.getElementById('session-summary');
+    const summaryShells = document.getElementById('summary-shells');
+    const summaryStars = document.getElementById('summary-stars');
+    const touchJoystick = document.getElementById('touch-joystick');
+    const joystickKnob = document.getElementById('joystick-knob');
+    const touchGuide = document.getElementById('touch-guide');
+
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+    }, false);
 
     const webglOk = ML.GL.init(canvas);
     if (!webglOk) {
@@ -40,6 +53,7 @@
     const world = new ML.OceanWorld(ML.GL);
 
     let isPlaying = false;
+    let hasEndedOnce = false;
     let shellCount = 0;
     let starCount = 0;
     let comboIndex = 0;
@@ -48,6 +62,21 @@
     let hintTimer = 0;
     let bannerTimer = null;
     let toastTimer = null;
+    let welcomeHideTimer = null;
+
+    let hasSeenTouch = false;
+    let isTouchUI = false;
+    let joyPointerId = null;
+    let activeTouchId = null;
+    let pointerDownPos = null;
+
+    const proj = ML.Math.mat4.create();
+    const view = ML.Math.mat4.create();
+    const camPos = [0, 7.0, 7.0];
+    const camTarget = [0, 5.2, -9.0];
+    const camUp = [0, 1, 0];
+    const billboardRight = [1, 0, 0];
+    const billboardUp = [0, 1, 0];
 
     // Restore saved palette preference if available
     try {
@@ -76,6 +105,15 @@
       }
     }
 
+    function syncTouchUI() {
+      const coarse = global.matchMedia && global.matchMedia('(pointer: coarse)').matches;
+      const maxTouch = global.navigator && global.navigator.maxTouchPoints > 0;
+      const mobileSize = global.innerWidth <= 768 || global.innerHeight <= 450;
+      isTouchUI = !!(hasSeenTouch || coarse || maxTouch || mobileSize);
+      document.body.classList.toggle('touch-ui', isTouchUI);
+      touchJoystick.classList.toggle('hidden', !(isPlaying && isTouchUI));
+    }
+
     function showZoneBanner(text) {
       zoneBanner.textContent = text;
       zoneBanner.classList.add('visible');
@@ -88,7 +126,6 @@
     function showMilestoneToast(text) {
       milestoneToast.textContent = text;
       milestoneToast.classList.remove('hidden');
-      // Force reflow so CSS transition plays cleanly
       void milestoneToast.offsetWidth;
       milestoneToast.classList.add('visible');
       if (toastTimer) clearTimeout(toastTimer);
@@ -117,8 +154,115 @@
       btnHelp.classList.remove('active');
     }
 
+    function resetJoystickVisual() {
+      joyPointerId = null;
+      touchJoystick.classList.remove('active');
+      joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+      mermaid.setJoystickInput(0, 0, false);
+    }
+
+    function showTouchGuide(x, y) {
+      touchGuide.style.left = x + 'px';
+      touchGuide.style.top = y + 'px';
+      touchGuide.classList.remove('hidden');
+    }
+
+    function hideTouchGuide() {
+      touchGuide.classList.add('hidden');
+    }
+
+    function startGame() {
+      if (isPlaying) return;
+      if (welcomeHideTimer) {
+        clearTimeout(welcomeHideTimer);
+        welcomeHideTimer = null;
+      }
+      ML.Audio.unlock();
+
+      shellCount = 0;
+      starCount = 0;
+      comboIndex = 0;
+      nextMilestone = 10;
+      hintDismissed = false;
+      hintTimer = 0;
+
+      shellCountEl.textContent = '0';
+      starCountEl.textContent = '0';
+
+      mermaid.resetForNewGame();
+      world.reset(0);
+      camPos[0] = 0; camPos[1] = 7.0; camPos[2] = 7.0;
+      camTarget[0] = 0; camTarget[1] = 5.2; camTarget[2] = -9.0;
+
+      isPlaying = true;
+      closePopovers();
+      resetJoystickVisual();
+      hideTouchGuide();
+
+      welcomeOverlay.classList.add('leaving');
+      welcomeHideTimer = setTimeout(() => {
+        if (isPlaying) {
+          welcomeOverlay.classList.add('hidden');
+        }
+      }, 440);
+
+      hud.classList.remove('hidden');
+      btnTwirl.classList.remove('hidden');
+      controlHint.classList.remove('hidden');
+      controlHint.classList.remove('fade-out');
+      syncTouchUI();
+
+      ML.Audio.playStartChime();
+      showZoneBanner(world.currentBiomeName);
+    }
+
+    function endGame() {
+      if (!isPlaying) return;
+      isPlaying = false;
+      hasEndedOnce = true;
+
+      if (welcomeHideTimer) {
+        clearTimeout(welcomeHideTimer);
+        welcomeHideTimer = null;
+      }
+      if (bannerTimer) {
+        clearTimeout(bannerTimer);
+        bannerTimer = null;
+      }
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      }
+
+      activeTouchId = null;
+      pointerDownPos = null;
+      resetJoystickVisual();
+      hideTouchGuide();
+      mermaid.resetInputs();
+      closePopovers();
+
+      hud.classList.add('hidden');
+      btnTwirl.classList.add('hidden');
+      touchJoystick.classList.add('hidden');
+      controlHint.classList.add('hidden');
+      milestoneToast.classList.remove('visible');
+      milestoneToast.classList.add('hidden');
+      zoneBanner.classList.remove('visible');
+
+      summaryShells.textContent = String(shellCount);
+      summaryStars.textContent = String(starCount);
+      sessionSummary.classList.remove('hidden');
+      btnPlayLabel.textContent = 'Start New Swim';
+
+      welcomeOverlay.classList.remove('hidden');
+      void welcomeOverlay.offsetWidth;
+      welcomeOverlay.classList.remove('leaving');
+
+      ML.Audio.playEndChime();
+    }
+
     function toggleSound() {
-      ML.Audio.resume();
+      ML.Audio.unlock();
       const nextMuted = !ML.Audio.isMuted();
       ML.Audio.setMuted(nextMuted);
       btnSound.setAttribute('aria-pressed', nextMuted ? 'true' : 'false');
@@ -136,19 +280,22 @@
 
     // ==================== Event Listeners ====================
 
+    syncTouchUI();
+
+    global.addEventListener('touchstart', () => {
+      if (!hasSeenTouch) {
+        hasSeenTouch = true;
+        syncTouchUI();
+      }
+    }, { passive: true });
+
     btnPlay.addEventListener('click', () => {
-      if (isPlaying) return;
-      isPlaying = true;
-      ML.Audio.init();
-      ML.Audio.resume();
+      startGame();
+    });
 
-      welcomeOverlay.classList.add('leaving');
-      setTimeout(() => welcomeOverlay.classList.add('hidden'), 460);
-
-      hud.classList.remove('hidden');
-      btnTwirl.classList.remove('hidden');
-      controlHint.classList.remove('hidden');
-      showZoneBanner(world.currentBiomeName);
+    btnEnd.addEventListener('click', (e) => {
+      e.stopPropagation();
+      endGame();
     });
 
     swatchButtons.forEach((btn) => {
@@ -190,21 +337,99 @@
 
     btnTwirl.addEventListener('click', (e) => {
       e.stopPropagation();
+      ML.Audio.unlock();
       doTwirl();
     });
 
-    // Pointer & Touch Swimming Controls
-    let pointerDownPos = null;
-    let activeTouchId = null;
+    // Multi-touch Thumb Joystick Controls
+    function updateJoystickFromClient(clientX, clientY) {
+      const rect = touchJoystick.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = rect.width * 0.36;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR && dist > 0.001) {
+        const s = maxR / dist;
+        dx *= s;
+        dy *= s;
+      }
+      joystickKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+
+      let nx = maxR > 0 ? dx / maxR : 0;
+      let ny = maxR > 0 ? -dy / maxR : 0;
+      if (Math.hypot(nx, ny) < 0.08) {
+        nx = 0;
+        ny = 0;
+      }
+      mermaid.setJoystickInput(nx, ny, true);
+    }
+
+    touchJoystick.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      closePopovers();
+      if (!isPlaying) return;
+      ML.Audio.unlock();
+      if (e.pointerType === 'touch') {
+        hasSeenTouch = true;
+      }
+      joyPointerId = e.pointerId;
+      touchJoystick.classList.add('active');
+      try {
+        touchJoystick.setPointerCapture(e.pointerId);
+      } catch (_err) {
+        // Ignore capture unsupported environments
+      }
+      updateJoystickFromClient(e.clientX, e.clientY);
+    });
+
+    touchJoystick.addEventListener('pointermove', (e) => {
+      if (!isPlaying || e.pointerId !== joyPointerId) return;
+      e.stopPropagation();
+      updateJoystickFromClient(e.clientX, e.clientY);
+    });
+
+    function releaseJoystick(e) {
+      if (e.pointerId !== joyPointerId) return;
+      e.stopPropagation();
+      resetJoystickVisual();
+    }
+
+    touchJoystick.addEventListener('pointerup', releaseJoystick);
+    touchJoystick.addEventListener('pointercancel', releaseJoystick);
+    touchJoystick.addEventListener('lostpointercapture', releaseJoystick);
+
+    touchJoystick.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+    }, { passive: false });
+
+    touchJoystick.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+    }, { passive: false });
+
+    // Direct Canvas Pointer & Touch Drag Steering
+    canvas.addEventListener('touchstart', (e) => {
+      if (isPlaying) e.preventDefault();
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (isPlaying) e.preventDefault();
+    }, { passive: false });
 
     canvas.addEventListener('pointerdown', (e) => {
       closePopovers();
       if (!isPlaying) return;
-      ML.Audio.resume();
-      pointerDownPos = { x: e.clientX, y: e.clientY, time: performance.now() };
+      ML.Audio.unlock();
       if (e.pointerType === 'touch') {
+        hasSeenTouch = true;
+        syncTouchUI();
         activeTouchId = e.pointerId;
+        pointerDownPos = { x: e.clientX, y: e.clientY, time: performance.now() };
+        showTouchGuide(e.clientX, e.clientY);
         mermaid.setPointerInput(e.clientX, e.clientY, global.innerWidth, global.innerHeight, true);
+      } else {
+        pointerDownPos = { x: e.clientX, y: e.clientY, time: performance.now() };
       }
     });
 
@@ -212,6 +437,7 @@
       if (!isPlaying) return;
       if (e.pointerType === 'touch') {
         if (activeTouchId === e.pointerId) {
+          showTouchGuide(e.clientX, e.clientY);
           mermaid.setPointerInput(e.clientX, e.clientY, global.innerWidth, global.innerHeight, true);
         }
       } else {
@@ -222,6 +448,7 @@
     canvas.addEventListener('pointerup', (e) => {
       if (e.pointerType === 'touch' && activeTouchId === e.pointerId) {
         activeTouchId = null;
+        hideTouchGuide();
       }
       if (!isPlaying || !pointerDownPos) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
@@ -232,8 +459,11 @@
       pointerDownPos = null;
     });
 
-    canvas.addEventListener('pointercancel', () => {
-      activeTouchId = null;
+    canvas.addEventListener('pointercancel', (e) => {
+      if (e.pointerType === 'touch' && activeTouchId === e.pointerId) {
+        activeTouchId = null;
+        hideTouchGuide();
+      }
       pointerDownPos = null;
     });
 
@@ -282,9 +512,18 @@
       setKeyState(e.code, false);
     });
 
-    global.addEventListener('resize', () => {
+    function handleViewportResize() {
       ML.GL.resize();
+      syncTouchUI();
+    }
+
+    global.addEventListener('resize', handleViewportResize);
+    global.addEventListener('orientationchange', () => {
+      setTimeout(handleViewportResize, 80);
     });
+    if (global.visualViewport) {
+      global.visualViewport.addEventListener('resize', handleViewportResize);
+    }
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -296,14 +535,6 @@
     });
 
     // ==================== Main Render & Game Loop ====================
-
-    const proj = ML.Math.mat4.create();
-    const view = ML.Math.mat4.create();
-    const camPos = [0, 7.0, 7.0];
-    const camTarget = [0, 5.2, -9.0];
-    const camUp = [0, 1, 0];
-    const billboardRight = [1, 0, 0];
-    const billboardUp = [0, 1, 0];
 
     let simTime = 0;
     let lastTs = 0;
@@ -352,6 +583,8 @@
       get palette() { return mermaid.paletteKey; },
       get biome() { return world.currentBiomeName; },
       get mermaidPos() { return mermaid.pos.slice(); },
+      get touchUI() { return isTouchUI; },
+      get hasEndedOnce() { return hasEndedOnce; },
       get fps() { return Math.round(fpsSmooth); }
     };
 
@@ -367,7 +600,7 @@
 
       if (isPlaying && !hintDismissed) {
         hintTimer += dt;
-        if (mermaid.hasSteered && hintTimer > 3.5 || hintTimer > 11) {
+        if ((mermaid.hasSteered && hintTimer > 3.5) || hintTimer > 11) {
           hintDismissed = true;
           controlHint.classList.add('fade-out');
         }
@@ -377,12 +610,18 @@
       mermaid.update(dt, simTime, isPlaying, world.particles);
       world.update(dt, simTime, mermaid, isPlaying, worldCallbacks);
 
-      // Smoothly trailing 3D camera behind and slightly above the mermaid
+      // Smoothly trailing 3D camera, adapting FOV & distance cleanly for portrait iPhones
       const M = ML.Math;
+      const aspect = ML.GL.aspect || 1;
+      const portraitFactor = M.clamp((1.0 - aspect) / 0.55, 0, 1);
+      const fovDeg = M.lerp(56, 74, portraitFactor);
+      const camZOffset = M.lerp(6.9, 8.8, portraitFactor);
+      const camYOffset = M.lerp(2.25, 2.75, portraitFactor);
+
       const desiredCamX = mermaid.pos[0] * 0.88;
-      const minCamY = M.seafloorHeight(desiredCamX, mermaid.pos[2] + 6.8) + 1.5;
-      const desiredCamY = M.clamp(mermaid.pos[1] + 2.25, minCamY, 14.2);
-      const desiredCamZ = mermaid.pos[2] + 6.9;
+      const minCamY = M.seafloorHeight(desiredCamX, mermaid.pos[2] + camZOffset) + 1.5;
+      const desiredCamY = M.clamp(mermaid.pos[1] + camYOffset, minCamY, 14.4);
+      const desiredCamZ = mermaid.pos[2] + camZOffset;
 
       camPos[0] = M.damp(camPos[0], desiredCamX, 5.2, dt);
       camPos[1] = M.damp(camPos[1], desiredCamY, 5.2, dt);
@@ -392,7 +631,7 @@
       camTarget[1] = M.damp(camTarget[1], mermaid.pos[1] + 0.42 + mermaid.velY * 0.08, 6.5, dt);
       camTarget[2] = mermaid.pos[2] - 8.5;
 
-      M.mat4.perspective(proj, (56 * Math.PI) / 180, ML.GL.aspect, 0.25, 165);
+      M.mat4.perspective(proj, (fovDeg * Math.PI) / 180, aspect, 0.25, 165);
       M.mat4.lookAt(view, camPos, camTarget, camUp);
 
       billboardRight[0] = view[0];

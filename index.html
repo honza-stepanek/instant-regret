@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0fb8c9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mermaid Lagoon">
+  <meta name="format-detection" content="telephone=no">
   <title>Mermaid Lagoon — Relaxing 3D Ocean Adventure</title>
   <meta name="description" content="Swim peacefully through a vibrant 3D sunlit coral ocean as a mermaid, collecting shimmering seashells and glowing sea stars in a relaxing endless adventure.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 10C17 10 8 22 10 36c1.5 9 10 15 22 15s20.5-6 22-15C56 22 47 10 32 10z' fill='%23ff8fa3' stroke='%23ffffff' stroke-width='3'/%3E%3Cpath d='M25 49h14l-2 6H27l-2-6z' fill='%23ffd447'/%3E%3Cpath d='M32 12v36M22 15l6 33M42 15l-6 33M14 23l10 24M50 23L40 47' stroke='%23fff3f6' stroke-width='2.2' stroke-linecap='round' opacity='0.75'/%3E%3C/svg%3E">
@@ -79,6 +84,13 @@
           <circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none"/>
         </svg>
       </button>
+
+      <button id="btn-end" class="end-btn" type="button" aria-label="End current swim" title="End Game">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <rect x="5" y="5" width="14" height="14" rx="3.5"/>
+        </svg>
+        <span>End</span>
+      </button>
     </div>
   </header>
 
@@ -109,11 +121,23 @@
   <section id="help-popover" class="glass-popover help-popover hidden" aria-label="How to swim">
     <h2 class="popover-title">How to Swim</h2>
     <ul class="help-list">
-      <li><strong>Steer:</strong> Move mouse, drag on touch, or use Arrow / WASD keys.</li>
-      <li><strong>Twirl &amp; Glide:</strong> Click, press Space, or tap Twirl for a joyful spin!</li>
-      <li><strong>Explore:</strong> Swim through coral arches and collect seashells &amp; sea stars at your own pace.</li>
+      <li><strong>Steer:</strong> Move mouse, use the Swim Pad or drag your finger on touch devices, or use Arrow / WASD keys.</li>
+      <li><strong>Twirl &amp; Glide:</strong> Click, tap the ocean, press Space, or tap Twirl for a joyful spin!</li>
+      <li><strong>Finish Anytime:</strong> Tap <strong>End</strong> at the top right to see your shells &amp; sea stars and start a fresh swim.</li>
     </ul>
   </section>
+
+  <!-- Mobile Thumb Swim Pad & Direct Touch Drag Guide -->
+  <div id="touch-joystick" class="touch-joystick hidden" role="application" aria-label="Swim joystick">
+    <div class="joystick-ring" aria-hidden="true"></div>
+    <span class="joy-arrow joy-up" aria-hidden="true">▲</span>
+    <span class="joy-arrow joy-down" aria-hidden="true">▼</span>
+    <span class="joy-arrow joy-left" aria-hidden="true">◄</span>
+    <span class="joy-arrow joy-right" aria-hidden="true">►</span>
+    <div id="joystick-knob" class="joystick-knob" aria-hidden="true"></div>
+  </div>
+
+  <div id="touch-guide" class="touch-guide hidden" aria-hidden="true"></div>
 
   <!-- Joyful Twirl Action Button -->
   <button id="btn-twirl" class="twirl-btn hidden" type="button" aria-label="Twirl and bubble boost">
@@ -133,10 +157,36 @@
 
   <div id="milestone-toast" class="milestone-toast hidden" role="status" aria-live="polite"></div>
 
-  <!-- Welcome Overlay over Live 3D Ocean -->
+  <!-- Welcome / End-of-Swim Summary Overlay over Live 3D Ocean -->
   <main id="welcome-overlay" class="welcome-overlay">
     <div class="welcome-card">
       <h1 class="welcome-title">Mermaid Lagoon</h1>
+
+      <div id="session-summary" class="session-summary hidden" role="status" aria-live="polite">
+        <span class="summary-heading">Wonderful Swim!</span>
+        <div class="summary-stats">
+          <div class="summary-pill">
+            <svg viewBox="0 0 40 40" width="22" height="22" fill="none" aria-hidden="true">
+              <path d="M20 6C11 6 5.5 13.5 6.8 22.5c1 6 6.4 9.5 13.2 9.5s12.2-3.5 13.2-9.5C34.5 13.5 29 6 20 6z" fill="#ff8fa3" stroke="#fff7f9" stroke-width="2"/>
+              <path d="M15.2 31.5h9.6l-1.5 3.8h-6.6l-1.5-3.8z" fill="#ffe29a"/>
+              <path d="M20 7.5V31M13.8 9.2l3.8 21.5M26.2 9.2l-3.8 21.5M8.8 14.5l6.5 15.8M31.2 14.5l-6.5 15.8" stroke="#fff5f7" stroke-width="1.6" stroke-linecap="round" opacity="0.82"/>
+              <circle cx="20" cy="24" r="2.8" fill="#fffaf0"/>
+            </svg>
+            <span id="summary-shells">0</span>
+          </div>
+          <div class="summary-pill">
+            <svg viewBox="0 0 40 40" width="22" height="22" fill="none" aria-hidden="true">
+              <path d="M20 5.5l4.2 8.7 9.6 1.3-7 6.7 1.7 9.5-8.5-4.6-8.5 4.6 1.7-9.5-7-6.7 9.6-1.3L20 5.5z" fill="#ffd447" stroke="#fff9df" stroke-width="2" stroke-linejoin="round"/>
+              <circle cx="20" cy="19.8" r="2.2" fill="#ff7a59" opacity="0.85"/>
+              <circle cx="20" cy="12.8" r="1.2" fill="#fff7d6"/>
+              <circle cx="26.5" cy="18.2" r="1.2" fill="#fff7d6"/>
+              <circle cx="13.5" cy="18.2" r="1.2" fill="#fff7d6"/>
+            </svg>
+            <span id="summary-stars">0</span>
+          </div>
+        </div>
+      </div>
+
       <p class="welcome-subtitle">Swim through sunlit coral reefs, twirl with sea turtles, and gather sparkling seashells &amp; sea stars.</p>
 
       <div class="welcome-palette-wrap">
@@ -162,14 +212,16 @@
       </div>
 
       <button id="btn-play" class="play-btn" type="button">
-        <span>Swim &amp; Play</span>
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M5 12h14"/>
-          <path d="M13 6l6 6-6 6"/>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+          <path d="M7.5 5.2c0-.9 1-1.5 1.8-1l10.2 6.8c.7.5.7 1.5 0 2L9.3 19.8c-.8.5-1.8-.1-1.8-1V5.2z"/>
         </svg>
+        <span id="btn-play-label">Start Game</span>
       </button>
 
-      <p class="welcome-tip">Move mouse, touch, or Arrow keys to steer &bull; Space or click to twirl</p>
+      <p class="welcome-tip">
+        <span class="tip-desktop">Move mouse, touch, or Arrow keys to steer &bull; Space or click to twirl</span>
+        <span class="tip-mobile">Use the Swim Pad or drag your finger to steer &bull; Tap Twirl to spin!</span>
+      </p>
     </div>
   </main>
 

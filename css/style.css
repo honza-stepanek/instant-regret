@@ -26,15 +26,26 @@
 
 html,
 body {
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: linear-gradient(180deg, hsl(184, 86%, 62%) 0%, hsl(188, 84%, 44%) 58%, hsl(194, 80%, 34%) 100%);
   font-family: var(--font-body);
   color: var(--ink-deep);
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   touch-action: none;
+}
+
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #game-canvas {
@@ -183,6 +194,37 @@ body {
   background: hsl(48, 100%, 92%);
 }
 
+.end-btn {
+  height: 46px;
+  padding: 0 15px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid hsla(0, 0%, 100%, 0.78);
+  background: linear-gradient(135deg, hsla(12, 100%, 70%, 0.94), hsla(6, 92%, 60%, 0.94));
+  color: var(--pearl-white);
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+}
+
+.end-btn:hover {
+  transform: translateY(-2px) scale(1.04);
+  filter: brightness(1.05);
+}
+
+.end-btn:active {
+  transform: scale(0.94);
+}
+
 /* ================= Popovers ================= */
 .glass-popover {
   position: fixed;
@@ -283,6 +325,82 @@ body {
   letter-spacing: 0.01em;
 }
 
+/* ================= Mobile Touch Joystick & Guide ================= */
+.touch-joystick {
+  position: fixed;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: hsla(188, 92%, 97%, 0.36);
+  border: 1.5px solid hsla(0, 0%, 100%, 0.68);
+  box-shadow: 0 10px 26px hsla(194, 78%, 18%, 0.2);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  touch-action: none;
+  z-index: 12;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.touch-joystick.active {
+  background: hsla(188, 95%, 97%, 0.5);
+  border-color: hsla(0, 0%, 100%, 0.92);
+}
+
+.joystick-ring {
+  position: absolute;
+  inset: 18px;
+  border-radius: 50%;
+  border: 1.5px dashed hsla(0, 0%, 100%, 0.55);
+  pointer-events: none;
+}
+
+.joy-arrow {
+  position: absolute;
+  font-size: 0.6rem;
+  line-height: 1;
+  color: hsla(194, 82%, 16%, 0.45);
+  pointer-events: none;
+}
+
+.joy-up { top: 6px; left: 50%; transform: translateX(-50%); }
+.joy-down { bottom: 6px; left: 50%; transform: translateX(-50%); }
+.joy-left { left: 7px; top: 50%; transform: translateY(-50%); }
+.joy-right { right: 7px; top: 50%; transform: translateY(-50%); }
+
+.joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, hsl(182, 92%, 82%) 68%, hsl(178, 86%, 62%) 100%);
+  border: 2px solid hsla(0, 0%, 100%, 0.94);
+  box-shadow: 0 6px 16px hsla(194, 78%, 18%, 0.26);
+  pointer-events: none;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.touch-joystick.active .joystick-knob {
+  transition: none;
+}
+
+.touch-guide {
+  position: fixed;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border-radius: 50%;
+  border: 2px solid hsla(0, 0%, 100%, 0.85);
+  background: radial-gradient(circle, hsla(180, 100%, 96%, 0.28) 0%, transparent 72%);
+  box-shadow: 0 0 18px hsla(180, 100%, 88%, 0.45);
+  pointer-events: none;
+  z-index: 9;
+}
+
 /* ================= Bottom Action & Hint ================= */
 .twirl-btn {
   position: fixed;
@@ -303,7 +421,7 @@ body {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   cursor: pointer;
-  z-index: 10;
+  z-index: 12;
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;
 }
 
@@ -366,14 +484,14 @@ body {
   transform: translate(-50%, 0);
 }
 
-/* ================= Welcome Screen ================= */
+/* ================= Welcome & Swim Summary ================= */
 .welcome-overlay {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   z-index: 25;
   background: radial-gradient(circle at 50% 45%, hsla(186, 84%, 36%, 0.14) 0%, hsla(194, 78%, 18%, 0.3) 100%);
   transition: opacity 0.45s ease, transform 0.45s ease;
@@ -387,7 +505,10 @@ body {
 
 .welcome-card {
   width: min(460px, 100%);
-  padding: 34px 28px 28px;
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 32px 26px 26px;
   border-radius: var(--radius-card);
   background: hsla(188, 95%, 97%, 0.78);
   border: 1.5px solid hsla(0, 0%, 100%, 0.82);
@@ -398,22 +519,62 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   animation: gentleFloat 5s ease-in-out infinite;
 }
 
 .welcome-title {
   font-family: var(--font-display);
-  font-size: clamp(2.15rem, 5.6vw, 3.05rem);
+  font-size: clamp(2.05rem, 5.6vw, 3.0rem);
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.01em;
   color: var(--ink-deep);
 }
 
+.session-summary {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, hsla(48, 100%, 93%, 0.88), hsla(18, 100%, 92%, 0.86));
+  border: 1.5px solid hsla(0, 0%, 100%, 0.86);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.summary-heading {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--ink-deep);
+}
+
+.summary-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.summary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px 5px 10px;
+  border-radius: var(--radius-pill);
+  background: hsla(0, 0%, 100%, 0.86);
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: var(--ink-deep);
+  box-shadow: 0 4px 12px hsla(194, 70%, 20%, 0.1);
+}
+
 .welcome-subtitle {
-  font-size: 1.03rem;
-  line-height: 1.5;
+  font-size: 1.01rem;
+  line-height: 1.48;
   font-weight: 700;
   color: var(--ink-soft);
   max-width: 36ch;
@@ -449,7 +610,7 @@ body {
   background: linear-gradient(135deg, var(--coral-cta) 0%, var(--coral-cta-deep) 100%);
   color: var(--pearl-white);
   font-family: var(--font-display);
-  font-size: 1.28rem;
+  font-size: 1.26rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   box-shadow: 0 10px 24px hsla(10, 88%, 48%, 0.34), inset 0 2px 3px hsla(0, 0%, 100%, 0.45);
@@ -471,6 +632,22 @@ body {
   font-weight: 700;
   color: var(--ink-soft);
   opacity: 0.85;
+}
+
+.tip-mobile {
+  display: none;
+}
+
+body.touch-ui .tip-desktop {
+  display: none;
+}
+
+body.touch-ui .tip-mobile {
+  display: inline;
+}
+
+body.touch-ui .control-hint {
+  display: none;
 }
 
 /* ================= Fallback ================= */
@@ -524,52 +701,61 @@ body {
 /* ================= Responsive ================= */
 @media (max-width: 680px) {
   .hud {
-    padding: max(12px, env(safe-area-inset-top)) 12px 10px 12px;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+    gap: 8px;
   }
 
   .hud-counters {
-    gap: 7px;
+    gap: 6px;
   }
 
   .treasure-pill {
-    gap: 6px;
-    padding: 5px 12px 5px 8px;
+    gap: 5px;
+    padding: 4px 10px 4px 7px;
   }
 
   .pill-icon svg {
-    width: 23px;
-    height: 23px;
+    width: 20px;
+    height: 20px;
   }
 
   .pill-value {
-    font-size: 1.18rem;
+    font-size: 1.08rem;
   }
 
   .hud-actions {
-    gap: 7px;
+    gap: 6px;
   }
 
   .icon-btn {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .end-btn {
+    height: 36px;
+    padding: 0 11px;
+    font-size: 0.85rem;
+    gap: 4px;
   }
 
   .zone-banner {
-    top: calc(max(12px, env(safe-area-inset-top)) + 50px);
-    font-size: 0.86rem;
+    top: calc(max(12px, env(safe-area-inset-top)) + 46px);
+    font-size: 0.84rem;
     padding: 6px 14px;
   }
 
   .glass-popover {
-    top: calc(max(12px, env(safe-area-inset-top)) + 50px);
-    right: 12px;
+    top: calc(max(12px, env(safe-area-inset-top)) + 46px);
+    right: max(12px, env(safe-area-inset-right));
   }
 
   .twirl-btn {
-    right: 14px;
-    bottom: max(16px, env(safe-area-inset-bottom));
-    padding: 10px 16px;
-    font-size: 0.98rem;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    min-height: 48px;
+    padding: 11px 18px;
+    font-size: 1rem;
   }
 
   .control-hint {
@@ -577,18 +763,110 @@ body {
   }
 
   .welcome-card {
-    padding: 26px 18px 22px;
-    gap: 15px;
+    padding: 24px 18px 20px;
+    gap: 13px;
   }
 }
 
 @media (max-width: 390px) {
+  .hud-counters {
+    gap: 5px;
+  }
+
   .treasure-pill {
-    padding: 5px 10px 5px 7px;
+    padding: 4px 9px 4px 6px;
+  }
+
+  .hud-actions {
+    gap: 5px;
   }
 
   .icon-btn {
-    width: 37px;
-    height: 37px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .end-btn {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 0.82rem;
+  }
+}
+
+@media (max-height: 500px) {
+  .welcome-card {
+    width: min(500px, 100%);
+    padding: 12px 18px;
+    gap: 8px;
+    animation: none;
+  }
+
+  .welcome-title {
+    font-size: 1.55rem;
+  }
+
+  .session-summary {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 6px 14px;
+    border-radius: 14px;
+  }
+
+  .summary-heading {
+    font-size: 0.94rem;
+  }
+
+  .summary-pill {
+    padding: 3px 10px 3px 8px;
+    font-size: 1rem;
+  }
+
+  .welcome-subtitle {
+    display: none;
+  }
+
+  .welcome-palette-wrap {
+    padding: 7px 10px;
+    gap: 5px;
+  }
+
+  .welcome-palette-label {
+    font-size: 0.82rem;
+  }
+
+  .swatch-btn {
+    padding: 5px 4px;
+    gap: 3px;
+  }
+
+  .swatch-gem {
+    width: 24px;
+    height: 24px;
+  }
+
+  .play-btn {
+    padding: 10px 22px;
+    font-size: 1.08rem;
+  }
+
+  .welcome-tip {
+    font-size: 0.76rem;
+  }
+
+  .touch-joystick {
+    width: 96px;
+    height: 96px;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .joystick-knob {
+    width: 42px;
+    height: 42px;
+    margin: -21px 0 0 -21px;
+  }
+
+  .twirl-btn {
+    bottom: max(12px, env(safe-area-inset-bottom));
   }
 }

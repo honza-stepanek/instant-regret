@@ -54,6 +54,23 @@
       }
     }
 
+    unlock() {
+      this.init();
+      if (!this.ctx) return;
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      try {
+        const buffer = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(this.ctx.destination);
+        src.start(0);
+      } catch (_err) {
+        // Ignore silent unlock fallback errors
+      }
+    }
+
     setMuted(muted) {
       this.muted = !!muted;
       if (this.master && this.ctx) {
@@ -202,6 +219,22 @@
       const fanfare = [523.25, 659.25, 783.99, 1046.5];
       for (let i = 0; i < fanfare.length; i++) {
         this._tone(fanfare[i], 0.095, 0.55, 'triangle', i * 0.085);
+      }
+    }
+
+    playStartChime() {
+      this.unlock();
+      const notes = [523.25, 659.25, 783.99];
+      for (let i = 0; i < notes.length; i++) {
+        this._tone(notes[i], 0.09, 0.48, 'sine', i * 0.07);
+      }
+    }
+
+    playEndChime() {
+      this.resume();
+      const notes = [783.99, 659.25, 523.25];
+      for (let i = 0; i < notes.length; i++) {
+        this._tone(notes[i], 0.08, 0.55, 'sine', i * 0.08);
       }
     }
   }

@@ -87,6 +87,9 @@
       this.pointerActive = false;
       this.pointerNdcX = 0;
       this.pointerNdcY = 0;
+      this.joyX = 0;
+      this.joyY = 0;
+      this.joyActive = false;
       this.hasSteered = false;
 
       // Reusable matrices
@@ -141,12 +144,55 @@
     setPointerInput(clientX, clientY, width, height, isTouch) {
       const nx = ML.Math.clamp((clientX / Math.max(1, width)) * 2 - 1, -1, 1);
       // Center pointer vertically slightly higher on touch so finger never hides mermaid
-      const offsetY = isTouch ? -0.14 : 0.0;
+      const offsetY = isTouch ? -0.18 : 0.0;
       const ny = ML.Math.clamp(1 - (clientY / Math.max(1, height)) * 2 - offsetY, -1, 1);
       this.pointerNdcX = nx;
       this.pointerNdcY = ny;
       this.pointerActive = true;
       this.hasSteered = true;
+    }
+
+    setJoystickInput(x, y, active) {
+      this.joyX = ML.Math.clamp(x, -1, 1);
+      this.joyY = ML.Math.clamp(y, -1, 1);
+      this.joyActive = !!active;
+      if (this.joyActive) {
+        this.pointerActive = false;
+        this.hasSteered = true;
+      }
+    }
+
+    resetInputs() {
+      this.keys.left = false;
+      this.keys.right = false;
+      this.keys.up = false;
+      this.keys.down = false;
+      this.pointerActive = false;
+      this.joyActive = false;
+      this.joyX = 0;
+      this.joyY = 0;
+    }
+
+    resetForNewGame() {
+      this.pos[0] = 0;
+      this.pos[1] = 4.8;
+      this.pos[2] = 0;
+      this.targetX = 0;
+      this.targetY = 4.8;
+      this.velX = 0;
+      this.velY = 0;
+      this.forwardSpeed = 9.4;
+      this.yaw = 0;
+      this.pitch = 0;
+      this.roll = 0;
+      this.totalRoll = 0;
+      this.turnBend = 0;
+      this.pitchBend = 0;
+      this.twirlTimer = 0;
+      this.archBoostTimer = 0;
+      this.shimmerBoost = 0.65;
+      this.hasSteered = false;
+      this.resetInputs();
     }
 
     update(dt, time, isPlaying, particleSystem) {
@@ -165,8 +211,11 @@
           this.hasSteered = true;
           this.targetX = M.clamp(this.targetX + keyX * 15.5 * dt, -20.0, 20.0);
           this.targetY = M.clamp(this.targetY + keyY * 11.5 * dt, -1.0, 12.2);
+        } else if (this.joyActive) {
+          this.targetX = M.clamp(this.targetX + this.joyX * 16.5 * dt, -20.0, 20.0);
+          this.targetY = M.clamp(this.targetY + this.joyY * 12.2 * dt, -1.0, 12.2);
         } else if (this.pointerActive) {
-          this.targetX = M.clamp(this.pointerNdcX * 19.5, -20.0, 20.0);
+          this.targetX = M.clamp(this.pointerNdcX * 18.5, -20.0, 20.0);
           this.targetY = M.clamp(5.4 + this.pointerNdcY * 5.6, -1.0, 12.2);
         }
       }
